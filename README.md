@@ -98,7 +98,7 @@ python scripts/render_promo_video.py
 - **Sculta (`--strict`)**: 16 piezas del headset + 5 piezas del badge verificadas `watertight: true`, `non_manifold_edges: 0`, `boundary_edges: 0`.
 - **ARKit 52 (`validate_blendshapes.py`)**: `PASS` — 52/52 canales presentes en `CHAR_HEAD`, más blendshapes sincronizados en párpados (`CHAR_EYELID_L/R`), pestañas (`CHAR_LASH_L/R`), cejas (`CHAR_BROW_L/R`), dientes inferiores (`CHAR_TEETH_LOWER`) y lengua (`CHAR_TONGUE`).
 - **Gemini Live WebSocket**: probado end-to-end contra `models/gemini-2.5-flash-native-audio-latest` recibiendo audio PCM16 a 24 kHz y `outputAudioTranscription`.
-- **Tests Three.js (Vitest)**: 11/11 tests pasando (`VisemeScheduler`, `SpanishG2P`, `StreamingAligner`).
+- **Tests Three.js (Vitest)**: 15/15 tests pasando (`VisemeScheduler`, `SpanishG2P`, `StreamingAligner`).
 
 ## Decisiones técnicas y limitaciones conocidas
 

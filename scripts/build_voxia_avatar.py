@@ -60,9 +60,9 @@ EYE_Z = 1.514
 EYE_X = 0.036
 EYE_Y = -0.075  # recessed cleanly inside eye socket
 EYE_R = 0.0172
-MOUTH_Z = 1.448
+MOUTH_Z = 1.449
 MOUTH_Y = -0.088
-MOUTH_HALF_W = 0.025
+MOUTH_HALF_W = 0.0255
 
 
 def srgb_to_lin(c: float) -> float:
@@ -254,7 +254,15 @@ def make_collection(name: str):
 # ---------------------------------------------------------------------------
 def build_head_mesh(mat_skin, mat_mouth_inner, col):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=72, radius=1.0)
+    bmesh.ops.create_uvsphere(bm, u_segments=128, v_segments=96, radius=1.0)
+
+    # Record the exact latitude ring for the clean split mouth seam before sculpting
+    mouth_target_nz = -0.50
+    rings_by_z: dict[float, list[bmesh.types.BMVert]] = {}
+    for v in bm.verts:
+        rings_by_z.setdefault(round(v.co.z, 4), []).append(v)
+    mouth_ring_key = min(rings_by_z.keys(), key=lambda rz: abs(rz - mouth_target_nz))
+    mouth_ring_set = set(rings_by_z[mouth_ring_key])
 
     for v in bm.verts:
         nx, ny, nz = v.co.x, v.co.y, v.co.z
@@ -310,13 +318,13 @@ def build_head_mesh(mat_skin, mat_mouth_inner, col):
             # Soft sculpted outer lips matching skin_face.png UV lip paint
             lip_w = math.exp(-((nx / 0.28) ** 4))
             cupid = 1.0 - 0.26 * math.exp(-((nx / 0.055) ** 2))
-            u_lip = math.exp(-(((nz + 0.470 - 0.007 * math.cos(nx * 10.0) * math.exp(-(nx / 0.15) ** 2)) / 0.040) ** 2)) * lip_w * cupid
-            l_lip = math.exp(-(((nz + 0.542) / 0.046) ** 2)) * math.exp(-((nx / 0.25) ** 4))
+            u_lip = math.exp(-(((nz + 0.464 - 0.007 * math.cos(nx * 10.0) * math.exp(-(nx / 0.15) ** 2)) / 0.042) ** 2)) * lip_w * cupid
+            l_lip = math.exp(-(((nz + 0.538) / 0.048) ** 2)) * math.exp(-((nx / 0.25) ** 4))
             y -= (u_lip * 0.0082 + l_lip * 0.0092)
 
-            # Soft mouth parting groove
-            slit = math.exp(-((nx / 0.25) ** 4)) * math.exp(-(((nz + 0.506) / 0.013) ** 2))
-            y += slit * 0.0075
+            # Subtle soft resting lip crease (closed, zero harsh trench!)
+            slit = math.exp(-((nx / 0.24) ** 4)) * math.exp(-(((nz - mouth_ring_key) / 0.014) ** 2))
+            y += slit * 0.0042
 
             # Gentle labiomental hollow (kept shallower so chin stays well forward of cavity!)
             fold = math.exp(-((nx / 0.18) ** 2 + ((nz + 0.648) / 0.050) ** 2))
@@ -331,45 +339,105 @@ def build_head_mesh(mat_skin, mat_mouth_inner, col):
 
         v.co = Vector((x, y, z)) + HEAD_CENTER
 
-    # Cut a smooth narrow almond mouth slit so upper & lower lips separate cleanly
-    # and form a rounded oval (never rectangular!) when jaw opens
-    del_faces = []
-    for f in bm.faces:
-        c = f.calc_center_median() - HEAD_CENTER
-        if c.y < -0.072 and ((c.x / 0.025) ** 2 + ((c.z + 0.0568) / 0.0036) ** 2) < 1.0:
-            del_faces.append(f)
-    if del_faces:
-        bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+    # Split a SINGLE contiguous horizontal edge chain along the mouth seam so:
+    #  - At rest, upper & lower lips touch seamlessly (ZERO gap, ZERO corner notches!)
+    #  - Left & right outer corners are single pinched manifold vertices (impossible to form square cuts!)
+    #  - When jawOpen/mouthFunnel run, upper & lower chains open into a smooth rounded oval/O!
+    mouth_front_verts = sorted(
+        [
+            v for v in mouth_ring_set
+            if (v.co.y - HEAD_CENTER.y) < -0.055 and abs(v.co.x) <= MOUTH_HALF_W + 0.0015
+        ],
+        key=lambda v: v.co.x,
+    )
+    mouth_front_set = set(mouth_front_verts)
+    chain_edges = [e for e in bm.edges if e.verts[0] in mouth_front_set and e.verts[1] in mouth_front_set]
+    seam_z = sum(v.co.z for v in mouth_front_verts) / max(1, len(mouth_front_verts))
+    actual_half_w = max(abs(v.co.x) for v in mouth_front_verts) if mouth_front_verts else MOUTH_HALF_W
 
-    # Gather boundary edges around the mouth slit and extrude inward to create
-    # plush rounded inner lip thickness (zero paper-thin edges!)
-    slit_edges = [
-        e for e in bm.edges
-        if len(e.link_faces) == 1
-        and all((v.co - HEAD_CENTER).y < -0.068 and abs((v.co - HEAD_CENTER).x) < 0.032 and abs((v.co - HEAD_CENTER).z + 0.0568) < 0.012 for v in e.verts)
-    ]
-    if slit_edges:
-        res = bmesh.ops.extrude_edge_only(bm, edges=slit_edges)
+    # Gently lift the outer mouth corners for a natural soft neutral resting curve
+    for v in mouth_front_verts:
+        t = min(1.0, abs(v.co.x) / max(1e-5, actual_half_w))
+        v.co.z += 0.0016 * (t * t)
+
+    bmesh.ops.split_edges(bm, edges=chain_edges)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+    # Identify exact lip roles: 0=other, 1=upper_lip, 2=lower_lip, 3=corner
+    lip_role: dict[bmesh.types.BMVert, int] = {}
+    bndry_edges = [e for e in bm.edges if len(e.link_faces) == 1]
+    bndry_verts = set(v for e in bndry_edges for v in e.verts)
+    for v in bndry_verts:
+        has_above = False
+        has_below = False
+        for f in v.link_faces:
+            cz = f.calc_center_median().z
+            if cz >= seam_z + 0.0002:
+                has_above = True
+            else:
+                has_below = True
+        if has_above and has_below:
+            lip_role[v] = 3
+        elif has_above:
+            lip_role[v] = 1
+        else:
+            lip_role[v] = 2
+
+    # Extrude boundary edges smoothly inward to create plush rounded inner lip thickness
+    # (zero sharp edges or protruding corner flaps when jaw opens!)
+    if bndry_edges:
+        res = bmesh.ops.extrude_edge_only(bm, edges=bndry_edges)
         new_verts = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
-        for v in new_verts:
-            v.co.y += 0.0075
-            d = v.co.z - MOUTH_Z
-            v.co.z -= d * 0.14
-        # Assign inner lip material (index 1) to extruded mouth return faces
+        new_edges = [g for g in res["geom"] if isinstance(g, bmesh.types.BMEdge)]
         nv_set = set(new_verts)
+        # Map each extruded inner vertex back to its outer boundary vertex role
+        for v in new_verts:
+            parent_role = 0
+            for e in v.link_edges:
+                other = e.other_vert(v)
+                if other in bndry_verts:
+                    parent_role = lip_role.get(other, 0)
+                    break
+            lip_role[v] = parent_role
+            t = min(1.0, abs(v.co.x) / max(1e-5, actual_half_w))
+            v.co.y += 0.0068 * (0.65 + 0.35 * (1.0 - t * t))
+            v.co.x *= 1.0 - 0.055 * t
+            if parent_role == 1:
+                v.co.z += 0.0004 * (1.0 - t * t)
+            elif parent_role == 2:
+                v.co.z -= 0.0004 * (1.0 - t * t)
+
+        # Assign warm inner lip material (index 1) to extruded mouth return faces
         for f in bm.faces:
             if any(v in nv_set for v in f.verts):
                 f.material_index = 1
 
-    # Gently bring upper & lower outer lip seam together at rest
-    for v in bm.verts:
-        p = v.co - HEAD_CENTER
-        if p.y < -0.074 and abs(p.x) < 0.027 and abs(p.z + 0.0568) < 0.0075:
-            w_edge = max(0.0, math.cos(min(1.0, abs(p.x) / 0.027) * (math.pi / 2)))
-            if p.z + 0.0568 >= 0:
-                v.co.z -= 0.0020 * w_edge
-            else:
-                v.co.z += 0.0022 * w_edge
+        # Second soft deeper recess ring so the inside wall smoothly darkens into cavity
+        if new_edges:
+            res2 = bmesh.ops.extrude_edge_only(bm, edges=new_edges)
+            deep_verts = [g for g in res2["geom"] if isinstance(g, bmesh.types.BMVert)]
+            dv_set = set(deep_verts)
+            for v in deep_verts:
+                parent_role = 0
+                for e in v.link_edges:
+                    other = e.other_vert(v)
+                    if other in nv_set:
+                        parent_role = lip_role.get(other, 0)
+                        break
+                lip_role[v] = parent_role
+                t = min(1.0, abs(v.co.x) / max(1e-5, actual_half_w))
+                v.co.y += 0.011 * (0.70 + 0.30 * (1.0 - t * t))
+                v.co.x *= 1.0 - 0.08 * t
+                if parent_role == 1:
+                    v.co.z += 0.0012 * (1.0 - t * t)
+                elif parent_role == 2:
+                    v.co.z -= 0.0012 * (1.0 - t * t)
+            for f in bm.faces:
+                if any(v in dv_set for v in f.verts):
+                    f.material_index = 1
+
+    # Also tag inner extruded vertices set so blendshapes move them seamlessly with their outer lip!
+    inner_verts_set = set(lip_role.keys()) - bndry_verts
 
     # Frontal UV mapping matching generate_textures.py
     uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -384,6 +452,12 @@ def build_head_mesh(mat_skin, mat_mouth_inner, col):
             loop[uv_layer].uv = (max(0.01, min(0.99, u)), max(0.01, min(0.99, 1.0 - v_c)))
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.verts.ensure_lookup_table()
+    bm.verts.index_update()
+    lip_roles_by_idx = [lip_role.get(v, 0) for v in bm.verts]
+    inner_lip_flags = [v in inner_verts_set for v in bm.verts]
+    seam_lip_flags = [v in bndry_verts for v in bm.verts]
+
     mesh = bpy.data.meshes.new("CHAR_HEAD_MESH")
     bm.to_mesh(mesh)
     bm.free()
@@ -392,7 +466,14 @@ def build_head_mesh(mat_skin, mat_mouth_inner, col):
     obj.data.materials.append(mat_skin)
     obj.data.materials.append(mat_mouth_inner)
     set_smooth(obj)
-    return obj
+    mouth_meta = {
+        "roles": lip_roles_by_idx,
+        "inner": inner_lip_flags,
+        "seam": seam_lip_flags,
+        "seam_z": seam_z,
+        "half_w": actual_half_w,
+    }
+    return obj, mouth_meta
 
 
 # ---------------------------------------------------------------------------
@@ -400,17 +481,17 @@ def build_head_mesh(mat_skin, mat_mouth_inner, col):
 # ---------------------------------------------------------------------------
 def build_mouth_interior(col):
     # Warm dark burgundy-rose (NOT black hole under ACES tone mapping!)
-    mat_cavity = make_pbr_mat("MAT_ORAL_CAVITY", srgb_rgba(0.32, 0.10, 0.12), roughness=0.86)
+    mat_cavity = make_pbr_mat("MAT_ORAL_CAVITY", srgb_rgba(0.26, 0.08, 0.10), roughness=0.88)
     mat_teeth = make_pbr_mat("MAT_TEETH", srgb_rgba(0.96, 0.94, 0.90), roughness=0.18, coat_weight=0.45)
-    mat_tongue = make_pbr_mat("MAT_TONGUE", srgb_rgba(0.80, 0.36, 0.40), roughness=0.52, subsurface=0.18)
+    mat_tongue = make_pbr_mat("MAT_TONGUE", srgb_rgba(0.78, 0.34, 0.38), roughness=0.52, subsurface=0.18)
 
     parts = {}
 
-    # Deeply recessed backing sphere: y_front = -0.048 - 0.016 = -0.064 (well INSIDE chin skin at -0.074+!)
+    # Deeply recessed backing sphere: sits safely behind the extruded oral return tube
     bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=1.0, location=(0.0, -0.048, MOUTH_Z + 0.001))
     cav = bpy.context.active_object
     cav.name = "CHAR_ORAL_CAVITY"
-    cav.scale = (0.025, 0.016, 0.013)
+    cav.scale = (0.026, 0.018, 0.015)
     bpy.ops.object.transform_apply(scale=True)
     assign_mat(cav, mat_cavity)
     set_smooth(cav)
@@ -419,21 +500,21 @@ def build_mouth_interior(col):
 
     def make_tooth_arch(name, z_pos, width, height, y_center):
         bm = bmesh.new()
-        segs = 20
+        segs = 24
         vb, vt, vib, vit = [], [], [], []
         for i in range(segs + 1):
             t = (i / segs) * 2.0 - 1.0
-            ang = t * 0.92
+            ang = t * 1.02
             x = math.sin(ang) * width
-            y = y_center + (1.0 - math.cos(ang)) * 0.015
-            # Slight graceful rounding along tooth edges so they aren't harsh horizontal rectangles
-            h_loc = height * (0.78 + 0.22 * math.cos(t * math.pi * 0.5))
-            zb = z_pos - h_loc * 0.5 + abs(t) * 0.0012
-            zt = z_pos + h_loc * 0.5 + abs(t) * 0.0012
+            y = y_center + (1.0 - math.cos(ang)) * 0.020
+            # Soft feminine dental arch rounding off smoothly toward the sides
+            h_loc = height * (0.45 + 0.55 * math.cos(t * math.pi * 0.5))
+            zb = z_pos - h_loc * 0.5 + abs(t) * 0.0014
+            zt = z_pos + h_loc * 0.5 + abs(t) * 0.0014
             vb.append(bm.verts.new((x, y, zb)))
             vt.append(bm.verts.new((x, y, zt)))
-            vib.append(bm.verts.new((x * 0.88, y + 0.0042, zb)))
-            vit.append(bm.verts.new((x * 0.88, y + 0.0042, zt)))
+            vib.append(bm.verts.new((x * 0.88, y + 0.0040, zb)))
+            vit.append(bm.verts.new((x * 0.88, y + 0.0040, zt)))
         for i in range(segs):
             bm.faces.new((vb[i], vb[i + 1], vt[i + 1], vt[i]))
             bm.faces.new((vit[i], vit[i + 1], vib[i + 1], vib[i]))
@@ -449,9 +530,9 @@ def build_mouth_interior(col):
         set_smooth(obj)
         return obj
 
-    # Seated comfortably behind sculpted lips — natural glint when smiling/speaking!
-    parts["upper_teeth"] = make_tooth_arch("CHAR_TEETH_UPPER", MOUTH_Z + 0.0022, 0.022, 0.0066, -0.0795)
-    parts["lower_teeth"] = make_tooth_arch("CHAR_TEETH_LOWER", MOUTH_Z - 0.0056, 0.0195, 0.0058, -0.0772)
+    # Seated comfortably behind sculpted lips — natural glint when smiling/speaking, hidden at rest!
+    parts["upper_teeth"] = make_tooth_arch("CHAR_TEETH_UPPER", MOUTH_Z + 0.0030, 0.0205, 0.0060, -0.0792)
+    parts["lower_teeth"] = make_tooth_arch("CHAR_TEETH_LOWER", MOUTH_Z - 0.0052, 0.0175, 0.0048, -0.0758)
 
     # Tongue neatly recessed behind lower teeth
     bpy.ops.mesh.primitive_uv_sphere_add(segments=22, ring_count=14, radius=1.0, location=(0.0, -0.056, MOUTH_Z - 0.008))
@@ -744,6 +825,7 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
         out[f"earring_{sn}"] = ear
 
     # Tailored navy blazer torso shell — ends cleanly at z=0.986 ABOVE belt (ZERO Z-fighting!)
+    # Smoothly rounded tailored shoulder silhouette envelopes upper sleeve seam seamlessly!
     out["blazer"] = make_lofted_tube(
         "CHAR_BLAZER",
         [
@@ -751,9 +833,12 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
             (1.035, 0.0, 0.001, 0.118, 0.086),
             (1.095, 0.0, -0.003, 0.126, 0.093),
             (1.180, 0.0, -0.010, 0.144, 0.105),
-            (1.262, 0.0, -0.004, 0.156, 0.093),
-            (1.318, 0.0, 0.006, 0.152, 0.078),
-            (1.346, 0.0, 0.008, 0.082, 0.066),
+            (1.258, 0.0, -0.004, 0.158, 0.094),
+            (1.294, 0.0,  0.002, 0.168, 0.090),
+            (1.314, 0.0,  0.004, 0.160, 0.084),
+            (1.329, 0.0,  0.006, 0.140, 0.075),
+            (1.340, 0.0,  0.007, 0.112, 0.068),
+            (1.348, 0.0,  0.008, 0.080, 0.062),
         ],
         40, mat_blazer, col_ward,
     )
@@ -814,11 +899,11 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
         ]
         out[f"collar_{sn}"] = make_ribbon_strip(f"CHAR_COLLAR_{sn}", col_rows, mat_blouse, col_ward, thickness=0.0045)
 
-        # Subtle blended shoulder cap flush with sleeve top (NO bulging action-figure ball!)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=1.0, location=(sx * 0.148, 0.004, 1.298))
+        # Recessed joint plug tucked cleanly INSIDE tailored blazer shoulder (zero protruding ball!)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=1.0, location=(sx * 0.140, 0.004, 1.274))
         scap = bpy.context.active_object
         scap.name = f"CHAR_SHOULDER_CAP_{sn}"
-        scap.scale = (0.038, 0.042, 0.038)
+        scap.scale = (0.026, 0.034, 0.028)
         bpy.ops.object.transform_apply(scale=True)
         assign_mat(scap, mat_blazer)
         set_smooth(scap)
@@ -902,16 +987,19 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
             12, mat_shoe, col_ward,
         )
 
-        # Articulated Arms: seamless elbow joint + matching warm peach forearms/hands!
-        sh = Vector((sx * 0.152, 0.004, 1.298))
+        # Articulated Arms: curved sleeve root tucked deep inside blazer shoulder (zero flat cap ledge!)
+        sh_root = Vector((sx * 0.118, 0.002, 1.294))
+        sh = Vector((sx * 0.146, 0.004, 1.274))
+        sh_mid = Vector((sx * 0.184, 0.008, 1.200))
         el = Vector((sx * 0.244, 0.014, 1.055))
         wr = Vector((sx * 0.292, -0.034, 0.840))
         sleeve_pts = [
-            (sh.x, sh.y, sh.z, 1.08),
-            (sh.lerp(el, 0.50).x, sh.lerp(el, 0.50).y, sh.lerp(el, 0.50).z, 1.00),
+            (sh_root.x, sh_root.y, sh_root.z, 0.82),
+            (sh.x, sh.y, sh.z, 0.99),
+            (sh_mid.x, sh_mid.y, sh_mid.z, 0.98),
             (el.x, el.y, el.z, 0.94),
         ]
-        out[f"sleeve_{sn}"] = make_tube_curve(f"CHAR_SLEEVE_{sn}", sleeve_pts, 0.037, mat_blazer, col_ward, res_u=14, bevel_res=8)
+        out[f"sleeve_{sn}"] = make_tube_curve(f"CHAR_SLEEVE_{sn}", sleeve_pts, 0.036, mat_blazer, col_ward, res_u=16, bevel_res=8)
 
         bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=12, radius=0.035, location=el)
         ecap = bpy.context.active_object
@@ -1078,9 +1166,14 @@ def import_sculta_props(col):
 # ---------------------------------------------------------------------------
 # Full ARKit 52 Blendshape Suite (smooth rounded oval jawOpen + blink!)
 # ---------------------------------------------------------------------------
-def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts):
+def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts, mouth_meta):
     head_obj.shape_key_add(name="Basis", from_mix=False)
     coords = [v.co.copy() for v in head_obj.data.vertices]
+    lip_roles = mouth_meta["roles"]
+    seam_flags = mouth_meta["seam"]
+    inner_flags = mouth_meta["inner"]
+    seam_z = mouth_meta["seam_z"]
+    half_w = mouth_meta["half_w"]
 
     def gauss2(a, sa, b, sb):
         return math.exp(-((a / sa) ** 2 + (b / sb) ** 2))
@@ -1088,36 +1181,75 @@ def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts):
     for key_name in ARKIT_52:
         sk = head_obj.shape_key_add(name=key_name, from_mix=False)
         for i, p in enumerate(coords):
-            if p.y > -0.020:
+            role = lip_roles[i]
+            is_lip_vert = role != 0
+            if not is_lip_vert and p.y > -0.020:
                 continue
-            front = smoothstep(-0.020, -0.068, p.y)
+            front = 1.0 if is_lip_vert else smoothstep(-0.020, -0.068, p.y)
             lx = p.x
             lz = p.z - HEAD_CENTER.z
-            m_dz = p.z - MOUTH_Z
-            u_lip = smoothstep(-0.001, 0.004, m_dz) * math.exp(-((m_dz - 0.008) / 0.015) ** 2)
-            l_lip = smoothstep(0.001, -0.004, m_dz) * math.exp(-((m_dz + 0.008) / 0.016) ** 2)
+            m_dz = p.z - seam_z
+            u_norm = min(1.0, abs(lx) / max(1e-5, half_w))
+            # Smooth elliptical aperture profile (1.0 at center -> 0.0 smoothly at pinched corner!)
+            ap_oval = (max(0.0, 1.0 - u_norm * u_norm)) ** 0.72
+            # Broad flat-topped jaw/mandible falloff so the chin stays rounded (never a pointy V!)
+            jaw_broad = math.exp(-((abs(lx) / 0.056) ** 2.4))
+
+            if role == 1:
+                u_lip = 1.0
+                l_lip = 0.0
+            elif role == 2:
+                u_lip = 0.0
+                l_lip = 1.0
+            elif role == 3:
+                u_lip = 0.25
+                l_lip = 0.25
+            else:
+                u_lip = smoothstep(-0.0005, 0.004, m_dz) * math.exp(-((m_dz - 0.008) / 0.015) ** 2)
+                l_lip = smoothstep(0.0005, -0.004, m_dz) * math.exp(-((m_dz + 0.008) / 0.016) ** 2)
+
             m_w = math.exp(-((lx / 0.036) ** 2))
             l_side = smoothstep(-0.004, 0.016, lx)
             r_side = smoothstep(0.004, -0.016, lx)
-            l_corner = gauss2(lx - MOUTH_HALF_W, 0.014, m_dz, 0.014)
-            r_corner = gauss2(lx + MOUTH_HALF_W, 0.014, m_dz, 0.014)
-            jaw_mask = smoothstep(-0.044, -0.064, lz) * math.exp(-((lx / 0.068) ** 2))
+            l_corner = gauss2(lx - half_w, 0.014, m_dz, 0.014)
+            r_corner = gauss2(lx + half_w, 0.014, m_dz, 0.014)
+            jaw_mask = smoothstep(-0.044, -0.064, lz) * jaw_broad
             dx = dy = dz = 0.0
             k = key_name
 
             if k == "jawOpen":
-                # Smooth oval opening tapering softly toward corners (no sharp square step!)
-                lat_norm = min(1.0, abs(lx) / 0.036)
-                lat_curve = (math.cos(lat_norm * (math.pi / 2.0)) ** 1.15)
-                if m_dz < 0.0010:
-                    hm = smoothstep(0.0010, -0.0055, m_dz) * lat_curve
-                    dz -= 0.022 * hm * front
-                    dy += 0.005 * hm * front
-                if m_dz > -0.0010:
-                    um = smoothstep(-0.0010, 0.0050, m_dz) * math.exp(-((m_dz - 0.006) / 0.016) ** 2) * lat_curve
-                    dz += 0.0040 * um * front
-                dz -= 0.0030 * (l_corner + r_corner) * front
-                dx -= lx * 0.08 * (l_corner + r_corner) * front
+                corner_follow = -0.0036 * math.exp(-((abs(lx) - half_w) / 0.028) ** 2)
+                if role == 1:
+                    # Upper lip lifts softly into an arched curve tapering cleanly to the pinched corner
+                    dz += (0.0056 * ap_oval - 0.0036 * (1.0 - ap_oval)) * front
+                    dy += 0.0012 * ap_oval * front
+                    dx -= math.copysign(0.0018, lx) * (1.0 - ap_oval) * front if abs(lx) > 1e-4 else 0.0
+                elif role == 3:
+                    # Single shared corner vertex drops softly inward (impossible to notch!)
+                    dz -= 0.0036 * front
+                    dy += 0.0016 * front
+                    dx -= math.copysign(0.0018, lx) * front if abs(lx) > 1e-4 else 0.0
+                elif role == 2:
+                    # Lower lip drops in a lush smooth oval curve tapering cleanly into corner
+                    dz += (-0.0036 - 0.0155 * ap_oval) * front
+                    dy += (0.0016 + 0.0036 * ap_oval) * front
+                    dx -= math.copysign(0.0018, lx) * (1.0 - ap_oval) * front if abs(lx) > 1e-4 else 0.0
+                elif m_dz < 0.0:
+                    # Smoothly blend from lip aperture curve right below the mouth
+                    # into broad rounded mandible/chin drop (ZERO pointy V-chin!)
+                    t_chin = smoothstep(-0.002, -0.022, m_dz)
+                    near_lip_fade = math.exp(-((max(0.0, abs(lx) - half_w) / 0.020) ** 2))
+                    dz_lip = (-0.0036 - 0.0155 * ap_oval) * near_lip_fade
+                    dz_jaw = -0.0135 * jaw_broad
+                    chin_v_fade = smoothstep(-0.001, -0.006, m_dz)
+                    dz += ((1.0 - t_chin) * dz_lip + t_chin * dz_jaw) * chin_v_fade * front
+                    dy += (0.0046 * jaw_broad * smoothstep(-0.003, -0.030, m_dz)) * front
+                    dx -= math.copysign(0.0018, lx) * (1.0 - ap_oval) * math.exp(-((m_dz / 0.016) ** 2)) * near_lip_fade * front if abs(lx) > 1e-4 else 0.0
+                elif m_dz > 0.0:
+                    # Subtle upper-lip skin follow fading smoothly toward philtrum/nose
+                    up_env = math.exp(-((m_dz / 0.014) ** 2))
+                    dz += (0.0048 * ap_oval + corner_follow * (1.0 - ap_oval)) * up_env * front
+                    dx -= math.copysign(0.0015, lx) * (1.0 - ap_oval) * up_env * math.exp(-((max(0.0, abs(lx) - half_w) / 0.020) ** 2)) * front if abs(lx) > 1e-4 else 0.0
             elif k == "jawForward":
                 dy -= 0.010 * jaw_mask * front
             elif k == "jawLeft":
@@ -1125,58 +1257,63 @@ def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts):
             elif k == "jawRight":
                 dx -= 0.009 * jaw_mask * front
             elif k == "mouthClose":
-                dz -= 0.008 * u_lip * m_w * front
-                dz += 0.010 * l_lip * m_w * front
-                dy += 0.002 * (u_lip + l_lip) * m_w * front
+                dz -= 0.006 * u_lip * ap_oval * front
+                dz += 0.008 * l_lip * ap_oval * front
+                dy += 0.0018 * (u_lip + l_lip) * ap_oval * front
             elif k == "mouthFunnel":
-                ring = math.exp(-((lx / 0.032) ** 2 + (m_dz / 0.018) ** 2))
-                dy -= 0.014 * ring * front
-                dx -= lx * 0.45 * ring * front
-                dz += (0.007 * u_lip - 0.008 * l_lip) * m_w * front
+                ring = 1.0 if is_lip_vert else math.exp(-((lx / 0.036) ** 2 + (m_dz / 0.020) ** 2))
+                dy -= 0.0125 * ring * front
+                dx -= lx * 0.48 * ring * front
+                if role == 1:
+                    dz += 0.0052 * ap_oval * front
+                elif role == 2:
+                    dz -= 0.0058 * ap_oval * front
+                elif not is_lip_vert:
+                    dz += (0.0046 * u_lip - 0.0052 * l_lip) * ap_oval * front
             elif k == "mouthPucker":
-                ring = math.exp(-((lx / 0.030) ** 2 + (m_dz / 0.016) ** 2))
-                dy -= 0.017 * ring * front
-                dx -= lx * 0.54 * ring * front
+                ring = 1.0 if is_lip_vert else math.exp(-((lx / 0.032) ** 2 + (m_dz / 0.017) ** 2))
+                dy -= 0.0155 * ring * front
+                dx -= lx * 0.56 * ring * front
             elif k == "mouthLeft":
-                dx += 0.010 * math.exp(-((m_dz / 0.020) ** 2)) * m_w * front
+                dx += 0.010 * (1.0 if is_lip_vert else math.exp(-((m_dz / 0.020) ** 2)) * m_w) * front
             elif k == "mouthRight":
-                dx -= 0.010 * math.exp(-((m_dz / 0.020) ** 2)) * m_w * front
+                dx -= 0.010 * (1.0 if is_lip_vert else math.exp(-((m_dz / 0.020) ** 2)) * m_w) * front
             elif k == "mouthSmileLeft":
-                dz += 0.011 * l_corner * front; dx += 0.007 * l_corner * front; dy += 0.003 * l_corner * front
+                dz += 0.010 * l_corner * front; dx += 0.006 * l_corner * front; dy += 0.0025 * l_corner * front
             elif k == "mouthSmileRight":
-                dz += 0.011 * r_corner * front; dx -= 0.007 * r_corner * front; dy += 0.003 * r_corner * front
+                dz += 0.010 * r_corner * front; dx -= 0.006 * r_corner * front; dy += 0.0025 * r_corner * front
             elif k == "mouthFrownLeft":
-                dz -= 0.009 * l_corner * front; dx += 0.003 * l_corner * front
+                dz -= 0.0085 * l_corner * front; dx += 0.0025 * l_corner * front
             elif k == "mouthFrownRight":
-                dz -= 0.009 * r_corner * front; dx -= 0.003 * r_corner * front
+                dz -= 0.0085 * r_corner * front; dx -= 0.0025 * r_corner * front
             elif k == "mouthStretchLeft":
-                dx += 0.010 * l_corner * front; dz -= 0.0015 * l_corner * front
+                dx += 0.009 * l_corner * front; dz -= 0.0012 * l_corner * front
             elif k == "mouthStretchRight":
-                dx -= 0.010 * r_corner * front; dz -= 0.0015 * r_corner * front
+                dx -= 0.009 * r_corner * front; dz -= 0.0012 * r_corner * front
             elif k == "mouthDimpleLeft":
                 dy += 0.005 * gauss2(lx - 0.036, 0.011, m_dz + 0.002, 0.012) * front
             elif k == "mouthDimpleRight":
                 dy += 0.005 * gauss2(lx + 0.036, 0.011, m_dz + 0.002, 0.012) * front
             elif k == "mouthPressLeft":
-                dz += 0.003 * (l_lip - u_lip) * m_w * l_side * front
+                dz += 0.0028 * (l_lip - u_lip) * ap_oval * l_side * front
             elif k == "mouthPressRight":
-                dz += 0.003 * (l_lip - u_lip) * m_w * r_side * front
+                dz += 0.0028 * (l_lip - u_lip) * ap_oval * r_side * front
             elif k == "mouthUpperUpLeft":
-                dz += 0.0075 * u_lip * l_side * front
+                dz += 0.0065 * u_lip * l_side * (ap_oval if is_lip_vert else 1.0) * front
             elif k == "mouthUpperUpRight":
-                dz += 0.0075 * u_lip * r_side * front
+                dz += 0.0065 * u_lip * r_side * (ap_oval if is_lip_vert else 1.0) * front
             elif k == "mouthLowerDownLeft":
-                dz -= 0.0085 * l_lip * l_side * front
+                dz -= 0.0075 * l_lip * l_side * (ap_oval if is_lip_vert else 1.0) * front
             elif k == "mouthLowerDownRight":
-                dz -= 0.0085 * l_lip * r_side * front
+                dz -= 0.0075 * l_lip * r_side * (ap_oval if is_lip_vert else 1.0) * front
             elif k == "mouthRollUpper":
-                dy += 0.005 * u_lip * m_w * front; dz -= 0.003 * u_lip * m_w * front
+                dy += 0.0045 * u_lip * ap_oval * front; dz -= 0.0025 * u_lip * ap_oval * front
             elif k == "mouthRollLower":
-                dy += 0.005 * l_lip * m_w * front; dz += 0.003 * l_lip * m_w * front
+                dy += 0.0045 * l_lip * ap_oval * front; dz += 0.0025 * l_lip * ap_oval * front
             elif k == "mouthShrugUpper":
-                dz += 0.005 * u_lip * m_w * front
+                dz += 0.0045 * u_lip * ap_oval * front
             elif k == "mouthShrugLower":
-                dz += 0.006 * l_lip * m_w * front
+                dz += 0.0055 * l_lip * ap_oval * front
             elif k == "cheekPuff":
                 for s in (-1.0, 1.0):
                     cm = gauss2(lx - s * 0.044, 0.022, lz + 0.030, 0.022)
@@ -1216,7 +1353,7 @@ def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts):
     lt = mouth_parts["lower_teeth"]
     lt.shape_key_add(name="Basis", from_mix=False)
     for k, dv in (
-        ("jawOpen", Vector((0.0, 0.005, -0.017))),
+        ("jawOpen", Vector((0.0, 0.004, -0.0145))),
         ("jawForward", Vector((0.0, -0.005, 0.0))),
         ("jawLeft", Vector((0.005, 0.0, 0.0))),
         ("jawRight", Vector((-0.005, 0.0, 0.0))),
@@ -1230,7 +1367,7 @@ def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts):
     sk_jo = tg.shape_key_add(name="jawOpen", from_mix=False)
     sk_to = tg.shape_key_add(name="tongueOut", from_mix=False)
     for i, v in enumerate(tg.data.vertices):
-        sk_jo.data[i].co = v.co + Vector((0.0, 0.002, -0.007))
+        sk_jo.data[i].co = v.co + Vector((0.0, 0.002, -0.0085))
         tip = smoothstep(-0.004, -0.016, v.co.y - (-0.062))
         sk_to.data[i].co = v.co + Vector((0.0, -0.020 * tip - 0.004, 0.002 * tip))
 
@@ -1304,7 +1441,7 @@ def build_armature(head_obj, hair_obj, mouth_parts, eye_parts, body_parts, prop_
         add_bone(f"LowerLeg_{sn}", (sx * 0.074, 0.000, 0.455), (sx * 0.070, 0.008, 0.115), f"UpperLeg_{sn}")
         add_bone(f"Foot_{sn}", (sx * 0.070, 0.008, 0.115), (sx * 0.070, -0.095, 0.015), f"LowerLeg_{sn}")
 
-        sh = (sx * 0.152, 0.004, 1.298)
+        sh = (sx * 0.146, 0.004, 1.274)
         el = (sx * 0.244, 0.014, 1.055)
         wr = (sx * 0.292, -0.034, 0.840)
         hd_end = (sx * 0.306, -0.050, 0.760)
@@ -1408,15 +1545,15 @@ def main():
     c_stu = make_collection("STUDIO")
 
     mat_skin = make_pbr_mat("MAT_HEAD_SKIN", (1, 1, 1, 1), roughness=0.46, subsurface=0.14, image_path=tex["skin_face"])
-    mat_mouth_in = make_pbr_mat("MAT_MOUTH_INNER", srgb_rgba(0.32, 0.10, 0.12), roughness=0.78)
+    mat_mouth_in = make_pbr_mat("MAT_MOUTH_INNER", srgb_rgba(0.58, 0.25, 0.27), roughness=0.68)
 
-    head_obj = build_head_mesh(mat_skin, mat_mouth_in, c_head)
+    head_obj, mouth_meta = build_head_mesh(mat_skin, mat_mouth_in, c_head)
     mouth_parts = build_mouth_interior(c_mouth)
     eye_parts = build_eyes_and_brows(tex, c_eyes)
     hair_obj = build_hair(tex, c_hair)
     body_parts = build_body_and_wardrobe(tex, c_body, c_ward)
     prop_parts = import_sculta_props(c_hs)
-    add_arkit_blendshapes(head_obj, mouth_parts, eye_parts)
+    add_arkit_blendshapes(head_obj, mouth_parts, eye_parts, mouth_meta)
     arm_obj = build_armature(head_obj, hair_obj, mouth_parts, eye_parts, body_parts, prop_parts, c_rig)
     build_studio(c_stu)
 
