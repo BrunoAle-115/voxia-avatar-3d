@@ -48,4 +48,33 @@ describe('StreamingAligner', () => {
     expect(aligner.pendingCount).toBe(0);
     expect(aligner.transcript).toBe('');
   });
+
+  it('preserves split digraphs across streaming transcript deltas', () => {
+    const aligner = new StreamingAligner();
+    aligner.pushTranscriptDelta('c');
+    aligner.pushTranscriptDelta('h');
+    aligner.pushTranscriptDelta('ile ');
+    const pcm = makeSpeechBurst(24000, 0.35, 0.4);
+    const res = aligner.alignChunk('c-digraph', pcm, 24000);
+    expect(res.events[0].viseme).toBe('CH');
+    expect(res.events.map((e) => e.viseme)).toContain('I');
+    expect(res.events.map((e) => e.viseme)).toContain('L');
+  });
+
+  it('never overflows event end time past chunk duration on short voiced bursts', () => {
+    const aligner = new StreamingAligner();
+    aligner.pushTranscriptDelta('hola mundo prueba rápida ');
+    const sr = 24000;
+    const pcm = new Float32Array(Math.floor(sr * 0.12));
+    // Two very short 24 ms bursts separated by silence
+    for (let i = 0; i < Math.floor(sr * 0.024); i++) {
+      pcm[i] = 0.45 * Math.sin((2 * Math.PI * 240 * i) / sr);
+      pcm[Math.floor(sr * 0.072) + i] = 0.45 * Math.sin((2 * Math.PI * 240 * i) / sr);
+    }
+    const res = aligner.alignChunk('c-short', pcm, sr);
+    const chunkDur = pcm.length / sr;
+    for (const ev of res.events) {
+      expect(ev.startOffsetSec + ev.durationSec).toBeLessThanOrEqual(chunkDur + 0.001);
+    }
+  });
 });

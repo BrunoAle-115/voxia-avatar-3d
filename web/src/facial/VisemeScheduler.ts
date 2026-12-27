@@ -18,13 +18,14 @@ export class VisemeScheduler {
     this.events=this.events.filter(e=>e.audioChunkId!==chunkId || e.endAudioSec<=fromAudioSec);
   }
   replaceChunk(chunkId:string, chunkStartAudioSec:number, events:TimedViseme[], replaceFromAudioSec=this.clock.now()):void {
-    // Keep already-played/presently-active past; replace only the future portion.
+    // Keep already-started/presently-active past; replace strictly future events without duplicating straddlers.
     const preserved=this.events.filter(e=>e.audioChunkId!==chunkId || e.startAudioSec<replaceFromAudioSec);
     const incoming:ScheduledViseme[]=[];
     for(const e of events){
+      if(!Number.isFinite(e.startOffsetSec)||!Number.isFinite(e.durationSec)||e.startOffsetSec<0||e.durationSec<=0) continue;
       const start=chunkStartAudioSec+e.startOffsetSec;
       const end=start+e.durationSec;
-      if(end<=replaceFromAudioSec) continue;
+      if(start<replaceFromAudioSec || end<=replaceFromAudioSec) continue;
       incoming.push({...e,audioChunkId:chunkId,startAudioSec:start,endAudioSec:end});
     }
     this.events=[...preserved,...incoming].sort((a,b)=>a.startAudioSec-b.startAudioSec);

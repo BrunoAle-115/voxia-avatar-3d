@@ -29,4 +29,17 @@ describe('SpanishG2P (es-CL)', () => {
   it('ignores empty punctuation safely', () => {
     expect(textToVisemes('  ... !!! ')).toEqual([]);
   });
+
+  it('expands Spanish numbers and URLs instead of dropping them silently', () => {
+    const year = wordToVisemes('2025');
+    expect(year.length).toBeGreaterThan(4);
+    expect(year).toContain('I'); // mil / veinticinco
+    expect(wordToVisemes('0')).toContain('SZ'); // cero
+
+    const url = wordToVisemes('iaxti.cl');
+    expect(url).toContain('MBP'); // punto
+    expect(url).toContain('L');   // ele
+    const fullUrl = wordToVisemes('https://sentry.voxtilabs.cl/');
+    expect(fullUrl.length).toBeGreaterThan(10);
+  });
 });

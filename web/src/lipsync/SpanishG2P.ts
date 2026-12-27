@@ -12,10 +12,44 @@ const SPECIAL_WORDS: Record<string, string> = {
   sentrycore: 'sentrikor',
   sentry: 'sentri',
   software: 'sofwer',
+  www: 'uve doble uve doble uve doble',
+  cl: 'se ele',
   ai: 'ia',
   ia: 'ia',
   ok: 'okei',
 };
+
+const ONES = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
+  'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciseis', 'diecisiete', 'dieciocho', 'diecinueve',
+  'veinte', 'veintiuno', 'veintidos', 'veintitres', 'veinticuatro', 'veinticinco', 'veintiseis', 'veintisiete', 'veintiocho', 'veintinueve'];
+const TENS = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+const HUNDREDS = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+
+function numberToSpanishWords(numStr: string): string {
+  const digits = numStr.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length > 4 || (digits.length > 1 && digits.startsWith('0'))) {
+    return digits.split('').map((d) => (d === '0' ? 'cero' : ONES[Number(d)])).join(' ');
+  }
+  const n = Number(digits);
+  if (n === 0) return 'cero';
+  if (n < 30) return ONES[n];
+  if (n < 100) {
+    const t = Math.floor(n / 10);
+    const o = n % 10;
+    return o === 0 ? TENS[t] : `${TENS[t]} y ${ONES[o]}`;
+  }
+  if (n === 100) return 'cien';
+  if (n < 1000) {
+    const h = Math.floor(n / 100);
+    const r = n % 100;
+    return r === 0 ? HUNDREDS[h] : `${HUNDREDS[h]} ${numberToSpanishWords(String(r))}`;
+  }
+  const th = Math.floor(n / 1000);
+  const r = n % 1000;
+  const prefix = th === 1 ? 'mil' : `${ONES[th]} mil`;
+  return r === 0 ? prefix : `${prefix} ${numberToSpanishWords(String(r))}`;
+}
 
 export const VISEME_RELATIVE_WEIGHT: Record<VisemeId, number> = {
   REST: 1.0,
@@ -45,9 +79,31 @@ function normChar(ch: string): string {
 
 /** Convert a single Spanish word (es-CL seseo/yeísmo defaults) to viseme classes. */
 export function wordToVisemes(raw: string): VisemeId[] {
-  const cleaned = raw.toLowerCase().replace(/[^a-záéíóúüñ0-9]/g, '');
+  const lowered = raw.toLowerCase();
+  // Expand domain names / URLs cleanly (e.g. iaxti.cl, sentry.voxtilabs.cl)
+  if (/^[a-z0-9-]+\.[a-z0-9.-]+/.test(lowered) && !/^\d+\.\d+$/.test(lowered)) {
+    const stripped = lowered.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    const parts = stripped.split(/[./]+/).filter(Boolean);
+    const expanded: VisemeId[] = [];
+    parts.forEach((p, idx) => {
+      if (idx > 0) expanded.push(...wordToVisemes('punto'));
+      expanded.push(...wordToVisemes(p));
+    });
+    return expanded;
+  }
+
+  const cleaned = lowered.replace(/[^a-záéíóúüñ0-9]/g, '');
   if (!cleaned) return [];
+  if (/^\d+$/.test(cleaned)) {
+    return numberToSpanishWords(cleaned)
+      .split(/\s+/)
+      .filter(Boolean)
+      .flatMap((part) => wordToVisemes(part));
+  }
   const w = SPECIAL_WORDS[cleaned] ?? cleaned;
+  if (w.includes(' ')) {
+    return w.split(/\s+/).filter(Boolean).flatMap((part) => wordToVisemes(part));
+  }
   const out: VisemeId[] = [];
   let i = 0;
 

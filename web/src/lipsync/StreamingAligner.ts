@@ -17,22 +17,51 @@ import { textToVisemes, VISEME_RELATIVE_WEIGHT, VOWEL_VISEMES } from './SpanishG
  */
 export class StreamingAligner {
   private pendingVisemes: VisemeId[] = [];
+  private partialWord = '';
   private lastTranscriptText = '';
   private avgRms = 0.08;
 
   reset(): void {
     this.pendingVisemes = [];
+    this.partialWord = '';
     this.lastTranscriptText = '';
     this.avgRms = 0.08;
   }
 
-  /** Feed newly arrived Gemini Live `outputTranscription` delta text. */
+  /** Feed newly arrived Gemini Live `outputTranscription` delta text.
+   * Buffers trailing incomplete word tokens so split digraphs (`ch`, `ll`, `rr`,
+   * `qu`, `gu`) and brand names (`IAxTi`, `VoxTi`, `SentryCore`) stay intact.
+   */
   pushTranscriptDelta(text: string): void {
     if (!text) return;
     this.lastTranscriptText += text;
-    // Wait lightly on mid-word fragments or consume words + trailing chars cleanly
-    const vis = textToVisemes(text);
-    this.pendingVisemes.push(...vis);
+    const combined = this.partialWord + text;
+    const endsWithBoundary = /[\s.,;:!?¡¿()[\]{}"'—–\n\r\t]$/.test(combined);
+    if (endsWithBoundary) {
+      this.partialWord = '';
+      this.pendingVisemes.push(...textToVisemes(combined));
+      return;
+    }
+    const lastSpace = Math.max(
+      combined.lastIndexOf(' '),
+      combined.lastIndexOf('\n'),
+      combined.lastIndexOf('\t'),
+    );
+    if (lastSpace === -1) {
+      this.partialWord = combined;
+      return;
+    }
+    const completePart = combined.slice(0, lastSpace + 1);
+    this.partialWord = combined.slice(lastSpace + 1);
+    this.pendingVisemes.push(...textToVisemes(completePart));
+  }
+
+  /** Flush any buffered trailing partial word into queued visemes. */
+  flushPendingText(): void {
+    if (!this.partialWord) return;
+    const tail = this.partialWord;
+    this.partialWord = '';
+    this.pendingVisemes.push(...textToVisemes(tail));
   }
 
   /** Align a single incoming PCM float32 audio chunk into chunk-relative TimedViseme[]. */
@@ -83,6 +112,11 @@ export class StreamingAligner {
       };
     }
 
+    // If queue is empty right when voiced audio arrives, consume partialWord so lip-sync stays responsive
+    if (this.pendingVisemes.length === 0 && this.partialWord.length >= 2) {
+      this.flushPendingText();
+    }
+
     const totalVoicedSec = intervals.reduce((acc, [a, b]) => acc + (b - a) * frameSec, 0);
     // Estimate how many phonemes naturally fit this chunk (~11.5 phonemes/sec Spanish speech)
     const targetCount = Math.max(1, Math.round(totalVoicedSec * 11.5));
@@ -103,23 +137,33 @@ export class StreamingAligner {
     }
 
     const events: TimedViseme[] = [];
-    const totalW = chosen.reduce((acc, v) => acc + (VISEME_RELATIVE_WEIGHT[v] ?? 0.9), 0);
     let cursor = 0;
 
-    for (const [fa, fb] of intervals) {
+    for (let idx = 0; idx < intervals.length; idx++) {
+      const [fa, fb] = intervals[idx];
       const segStart = fa * frameSec;
-      const segDur = (fb - fa) * frameSec;
+      const segEnd = Math.min(durSec, fb * frameSec);
+      const segDur = Math.max(0.008, segEnd - segStart);
+      const remaining = chosen.length - cursor;
+      if (remaining <= 0) break;
       const share = segDur / Math.max(1e-4, totalVoicedSec);
-      const segTake = cursor >= chosen.length ? 0 : Math.max(1, Math.round(chosen.length * share));
+      const segTake = idx === intervals.length - 1
+        ? remaining
+        : Math.min(remaining, Math.max(1, Math.round(chosen.length * share)));
       const sub = chosen.slice(cursor, cursor + segTake);
       cursor += sub.length;
       if (sub.length === 0) continue;
 
       const subW = sub.reduce((acc, v) => acc + (VISEME_RELATIVE_WEIGHT[v] ?? 0.9), 0);
       let t = 0;
-      for (const vis of sub) {
+      for (let j = 0; j < sub.length; j++) {
+        const vis = sub[j];
         const w = VISEME_RELATIVE_WEIGHT[vis] ?? 0.9;
-        const d = Math.max(0.028, (w / Math.max(1e-4, subW)) * segDur);
+        // Strictly bound inside [segStart, segEnd] so short voiced bursts never bleed into silence
+        const remainingSeg = Math.max(0.001, segDur - t);
+        const d = j === sub.length - 1
+          ? remainingSeg
+          : Math.min(remainingSeg, Math.max(0.008, (w / Math.max(1e-4, subW)) * segDur));
         const fIdx = Math.min(nFrames - 1, Math.max(fa, fa + Math.floor(t / frameSec)));
         const localE = Math.min(1.2, rms[fIdx] / Math.max(0.04, this.avgRms));
         const weight = VOWEL_VISEMES.has(vis)
@@ -135,6 +179,7 @@ export class StreamingAligner {
           audioChunkId: chunkId,
         });
         t += d;
+        if (t >= segDur - 0.0005) break;
       }
     }
 
@@ -142,7 +187,6 @@ export class StreamingAligner {
     if (cursor < chosen.length && confidence > 0.5) {
       this.pendingVisemes.unshift(...chosen.slice(cursor));
     }
-    void totalW;
     return { events, confidence };
   }
 

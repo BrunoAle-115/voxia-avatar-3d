@@ -27,7 +27,9 @@ export default defineConfig({
         // Dev-only endpoint so local browser testing reads ../.env without
         // ever hardcoding or bundling API keys into src/ or dist/.
         server.middlewares.use('/api/runtime-config', (req, res) => {
-          if (req.headers.host && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(req.headers.host)) {
+          const remote = req.socket.remoteAddress ?? '';
+          const isLoopback = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+          if (!isLoopback || (req.headers.host && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host))) {
             res.statusCode = 403;
             res.end(JSON.stringify({ error: 'Local dev only' }));
             return;

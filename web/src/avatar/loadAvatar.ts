@@ -49,8 +49,16 @@ export async function loadVoxIA(url: string): Promise<LoadedVoxIA> {
         if (std.name.includes('EYE_IRIS')) {
           std.roughness = 0.08;
         }
-        if (std.name.includes('HEAD_SKIN') || std.name.includes('BODY_SKIN')) {
+        if (std.name.includes('HEAD_SKIN') || std.name.includes('BODY_SKIN') || std.name.includes('EYELID_SKIN')) {
           std.roughness = 0.56;
+        }
+        if (std.name.includes('ORAL_CAVITY')) {
+          std.color.set('#5A1D24');
+          std.roughness = 0.85;
+        }
+        if (std.name.includes('HAIR_CHESTNUT')) {
+          std.side = THREE.DoubleSide;
+          std.roughness = 0.58;
         }
       }
     }

@@ -1,5 +1,4 @@
 import './style.css';
-import * as THREE from 'three';
 import { WebAudioClock } from './audio/AudioClock';
 import { StreamingAudioPlayer } from './audio/StreamingAudioPlayer';
 import { BlendshapeMixer } from './facial/BlendshapeMixer';
@@ -80,6 +79,7 @@ facial.setExpression('warm_smile');
 let gestures: BodyGestureController | null = null;
 let useSmoothPreset = false;
 let promoData: PromoTimeline | null = null;
+let promoAudioBuffer: AudioBuffer | null = null;
 let promoAudioSource: AudioBufferSourceNode | null = null;
 let promoStartAudioSec = 0;
 let promoActive = false;
@@ -184,10 +184,12 @@ async function playPromo(): Promise<void> {
   if (!promoData) return;
   stopPromo();
   await audioCtx.resume();
-  const res = await fetch('/demo/voxti_promo_es.wav');
-  const buf = await audioCtx.decodeAudioData(await res.arrayBuffer());
+  if (!promoAudioBuffer) {
+    const res = await fetch('/demo/voxti_promo_es.wav');
+    promoAudioBuffer = await audioCtx.decodeAudioData(await res.arrayBuffer());
+  }
   const src = audioCtx.createBufferSource();
-  src.buffer = buf;
+  src.buffer = promoAudioBuffer;
   src.connect(audioCtx.destination);
   promoStartAudioSec = audioCtx.currentTime + 0.08;
   scheduler.schedule(promoStartAudioSec, promoData.visemes, 'promo');
@@ -322,7 +324,7 @@ async function init(): Promise<void> {
     updatePromoUi(promoData, timeSec);
     const e = sampleEnvelope(promoData, timeSec);
     facial.update(dt, timeSec);
-    gestures.update(dt, 'speaking', THREE.Euler, new THREE.Quaternion());
+    gestures.update(dt, 'speaking');
     scene.setCinematicDrift(timeSec, true);
     scene.updateAndRender(dt, false, e);
   };
@@ -352,7 +354,7 @@ async function init(): Promise<void> {
     }
 
     facial.update(dt);
-    gestures?.update(dt, facial.state, THREE.Euler, new THREE.Quaternion());
+    gestures?.update(dt, facial.state);
     scene.updateAndRender(dt, useSmoothPreset, energy);
 
     teleVisemes.textContent = String(scheduler.pendingCount);

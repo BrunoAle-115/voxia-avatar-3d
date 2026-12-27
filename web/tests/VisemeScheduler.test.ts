@@ -17,4 +17,18 @@ describe('VisemeScheduler',()=>{
   s.schedule(1,[{viseme:'A',startOffsetSec:.2,durationSec:.2},{viseme:'O',startOffsetSec:.5,durationSec:.2}]);
   s.cancelFuture(1);expect(s.pendingCount).toBe(0);
  });
+ it('replaces future events without duplicating active straddling events',()=>{
+  const clock=new ManualAudioClock(1);const s=new VisemeScheduler(clock);
+  s.schedule(1,[
+   {viseme:'A',startOffsetSec:0.0,durationSec:0.25,audioChunkId:'c1'},
+   {viseme:'E',startOffsetSec:0.3,durationSec:0.2,audioChunkId:'c1'},
+  ],'c1');
+  s.replaceChunk('c1',1,[
+   {viseme:'A',startOffsetSec:0.0,durationSec:0.25,audioChunkId:'c1'},
+   {viseme:'O',startOffsetSec:0.3,durationSec:0.2,audioChunkId:'c1'},
+   {viseme:'U',startOffsetSec:-0.1,durationSec:0.1,audioChunkId:'c1'},
+  ],1.1);
+  // Active straddler 'A' preserved once + new 'O' added once; invalid 'U' rejected
+  expect(s.pendingCount).toBe(2);
+ });
 });
