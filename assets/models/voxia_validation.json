@@ -1,0 +1,137 @@
+{
+  "status": "PASS",
+  "expected_count": 52,
+  "found_count": 52,
+  "missing": [],
+  "meshes": [
+    {
+      "name": "CHAR_HEAD",
+      "shape_key_count": 52,
+      "keys": [
+        "browDownLeft",
+        "browDownRight",
+        "browInnerUp",
+        "browOuterUpLeft",
+        "browOuterUpRight",
+        "cheekPuff",
+        "cheekSquintLeft",
+        "cheekSquintRight",
+        "eyeBlinkLeft",
+        "eyeBlinkRight",
+        "eyeLookDownLeft",
+        "eyeLookDownRight",
+        "eyeLookInLeft",
+        "eyeLookInRight",
+        "eyeLookOutLeft",
+        "eyeLookOutRight",
+        "eyeLookUpLeft",
+        "eyeLookUpRight",
+        "eyeSquintLeft",
+        "eyeSquintRight",
+        "eyeWideLeft",
+        "eyeWideRight",
+        "jawForward",
+        "jawLeft",
+        "jawOpen",
+        "jawRight",
+        "mouthClose",
+        "mouthDimpleLeft",
+        "mouthDimpleRight",
+        "mouthFrownLeft",
+        "mouthFrownRight",
+        "mouthFunnel",
+        "mouthLeft",
+        "mouthLowerDownLeft",
+        "mouthLowerDownRight",
+        "mouthPressLeft",
+        "mouthPressRight",
+        "mouthPucker",
+        "mouthRight",
+        "mouthRollLower",
+        "mouthRollUpper",
+        "mouthShrugLower",
+        "mouthShrugUpper",
+        "mouthSmileLeft",
+        "mouthSmileRight",
+        "mouthStretchLeft",
+        "mouthStretchRight",
+        "mouthUpperUpLeft",
+        "mouthUpperUpRight",
+        "noseSneerLeft",
+        "noseSneerRight",
+        "tongueOut"
+      ]
+    },
+    {
+      "name": "CHAR_EYELID_L",
+      "shape_key_count": 3,
+      "keys": [
+        "eyeBlinkLeft",
+        "eyeSquintLeft",
+        "eyeWideLeft"
+      ]
+    },
+    {
+      "name": "CHAR_LASH_L",
+      "shape_key_count": 2,
+      "keys": [
+        "eyeBlinkLeft",
+        "eyeWideLeft"
+      ]
+    },
+    {
+      "name": "CHAR_BROW_L",
+      "shape_key_count": 3,
+      "keys": [
+        "browDownLeft",
+        "browInnerUp",
+        "browOuterUpLeft"
+      ]
+    },
+    {
+      "name": "CHAR_EYELID_R",
+      "shape_key_count": 3,
+      "keys": [
+        "eyeBlinkRight",
+        "eyeSquintRight",
+        "eyeWideRight"
+      ]
+    },
+    {
+      "name": "CHAR_LASH_R",
+      "shape_key_count": 2,
+      "keys": [
+        "eyeBlinkRight",
+        "eyeWideRight"
+      ]
+    },
+    {
+      "name": "CHAR_BROW_R",
+      "shape_key_count": 3,
+      "keys": [
+        "browDownRight",
+        "browInnerUp",
+        "browOuterUpRight"
+      ]
+    },
+    {
+      "name": "CHAR_TEETH_LOWER",
+      "shape_key_count": 4,
+      "keys": [
+        "jawForward",
+        "jawLeft",
+        "jawOpen",
+        "jawRight"
+      ]
+    },
+    {
+      "name": "CHAR_TONGUE",
+      "shape_key_count": 2,
+      "keys": [
+        "jawOpen",
+        "tongueOut"
+      ]
+    }
+  ],
+  "warning": "Name presence does not validate deformation quality; inspect each key at 0.0, 0.5 and 1.0 and test combinations."
+}

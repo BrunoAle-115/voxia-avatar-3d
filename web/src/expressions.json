@@ -1,0 +1,98 @@
+{
+  "neutral": {},
+  "friendly": {
+    "mouthSmileLeft": 0.18,
+    "mouthSmileRight": 0.18
+  },
+  "warm_smile": {
+    "mouthSmileLeft": 0.38,
+    "mouthSmileRight": 0.38,
+    "cheekSquintLeft": 0.12,
+    "cheekSquintRight": 0.12
+  },
+  "listening": {
+    "browInnerUp": 0.12,
+    "eyeWideLeft": 0.06,
+    "eyeWideRight": 0.06
+  },
+  "curious": {
+    "browInnerUp": 0.25,
+    "browOuterUpLeft": 0.12,
+    "browOuterUpRight": 0.12
+  },
+  "concerned": {
+    "browInnerUp": 0.18,
+    "mouthFrownLeft": 0.12,
+    "mouthFrownRight": 0.12
+  },
+  "empathetic": {
+    "browInnerUp": 0.12,
+    "mouthSmileLeft": 0.1,
+    "mouthSmileRight": 0.1
+  },
+  "thinking": {
+    "eyeLookUpLeft": 0.16,
+    "eyeLookUpRight": 0.16,
+    "browInnerUp": 0.1
+  },
+  "confident": {
+    "mouthSmileLeft": 0.16,
+    "mouthSmileRight": 0.16,
+    "browOuterUpLeft": 0.05,
+    "browOuterUpRight": 0.05
+  },
+  "apologetic": {
+    "browInnerUp": 0.22,
+    "mouthFrownLeft": 0.08,
+    "mouthFrownRight": 0.08
+  },
+  "surprised": {
+    "eyeWideLeft": 0.45,
+    "eyeWideRight": 0.45,
+    "browInnerUp": 0.36,
+    "jawOpen": 0.12
+  },
+  "amused": {
+    "mouthSmileLeft": 0.48,
+    "mouthSmileRight": 0.48,
+    "cheekSquintLeft": 0.22,
+    "cheekSquintRight": 0.22
+  },
+  "laughing": {
+    "mouthSmileLeft": 0.7,
+    "mouthSmileRight": 0.7,
+    "cheekSquintLeft": 0.4,
+    "cheekSquintRight": 0.4
+  },
+  "serious": {
+    "mouthSmileLeft": 0.0,
+    "mouthSmileRight": 0.0,
+    "browDownLeft": 0.08,
+    "browDownRight": 0.08
+  },
+  "uncertain": {
+    "browInnerUp": 0.18,
+    "mouthFrownLeft": 0.06
+  },
+  "tired": {
+    "eyeSquintLeft": 0.18,
+    "eyeSquintRight": 0.18
+  },
+  "focused": {
+    "eyeSquintLeft": 0.1,
+    "eyeSquintRight": 0.1,
+    "browDownLeft": 0.05,
+    "browDownRight": 0.05
+  },
+  "grateful": {
+    "mouthSmileLeft": 0.28,
+    "mouthSmileRight": 0.28,
+    "browInnerUp": 0.08
+  },
+  "excited": {
+    "mouthSmileLeft": 0.48,
+    "mouthSmileRight": 0.48,
+    "eyeWideLeft": 0.12,
+    "eyeWideRight": 0.12
+  }
+}

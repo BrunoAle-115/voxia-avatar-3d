@@ -1,0 +1,28 @@
+# Secrets & local env — NEVER commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Temporary downloaded toolchains / raw kit extract
+_blender/
+_sculta/
+kit/
+
+# Node & Python artifacts
+node_modules/
+web/node_modules/
+web/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Blender backup files
+*.blend1
+*.blend2
+
+# Logs / temp captures
+*.log
+_frames/
+_tmp/

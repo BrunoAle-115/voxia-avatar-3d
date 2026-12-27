@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VoxIA · Avatar 3D en Tiempo Real · VoxTi Labs</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <div id="viewport"></div>
+
+      <!-- Subtle top-left brand wordmark -->
+      <header class="brand-bar">
+        <img src="/brand/voxia_mark.svg" alt="VoxIA" class="brand-mark" />
+        <div class="brand-text">
+          <span class="brand-name">VoxIA</span>
+          <span class="brand-sub">VoxTi Labs</span>
+        </div>
+        <span id="status-pill" class="status-pill" data-state="idle">Cargando avatar…</span>
+      </header>
+
+      <!-- Promo / Broadcast lower-third caption overlay -->
+      <div id="promo-overlay" class="promo-overlay hidden">
+        <div class="promo-card">
+          <div class="promo-meta">
+            <span id="promo-tag" class="promo-tag">VOXTI LABS</span>
+            <div class="eq-bars" id="promo-eq">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+          <p id="promo-subtitle" class="promo-subtitle"></p>
+        </div>
+      </div>
+
+      <!-- Interactive control dock (hidden in clean broadcast/video render mode) -->
+      <aside id="control-panel" class="control-panel">
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Gemini Live</h2>
+            <span id="conn-label" class="conn-label">Sin conexión</span>
+          </div>
+          <div class="row-actions">
+            <button id="btn-connect" class="btn btn-primary">Conectar</button>
+            <button id="btn-mic" class="btn" disabled>Micrófono</button>
+          </div>
+          <form id="chat-form" class="chat-form">
+            <input
+              id="chat-input"
+              type="text"
+              placeholder="Escribe a VoxIA…"
+              autocomplete="off"
+              disabled
+            />
+            <button id="btn-send" type="submit" class="btn btn-primary" disabled>Enviar</button>
+          </form>
+          <div id="transcript-box" class="transcript-box"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Demo publicitaria VoxTi Labs</h2>
+          </div>
+          <div class="row-actions">
+            <button id="btn-promo-play" class="btn btn-accent">Reproducir promo</button>
+            <button id="btn-promo-stop" class="btn">Detener</button>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Encuadre y gestos</h2>
+          </div>
+          <div class="chip-grid" id="cam-presets">
+            <button class="chip" data-cam="portrait">Retrato</button>
+            <button class="chip active" data-cam="bust">Busto</button>
+            <button class="chip" data-cam="full">Cuerpo</button>
+          </div>
+          <div class="chip-grid" id="gesture-buttons">
+            <button class="chip" data-gesture="greeting_wave">Saludo</button>
+            <button class="chip" data-gesture="present_open_palm">Presenta</button>
+            <button class="chip" data-gesture="explain_small_hand">Explica</button>
+            <button class="chip" data-gesture="emphasize_point">Indica</button>
+            <button class="chip" data-gesture="confirm_nod">Confirma</button>
+            <button class="chip" data-gesture="thanks_hand_chest">Agradece</button>
+          </div>
+          <div class="chip-grid" id="expression-buttons">
+            <button class="chip active" data-expr="warm_smile">Cálida</button>
+            <button class="chip" data-expr="confident">Segura</button>
+            <button class="chip" data-expr="excited">Entusiasta</button>
+            <button class="chip" data-expr="focused">Enfocada</button>
+            <button class="chip" data-expr="empathetic">Empática</button>
+            <button class="chip" data-expr="grateful">Agradecida</button>
+          </div>
+        </section>
+
+        <section class="panel-section telemetry">
+          <div class="tele-row"><span>Visemas pendientes</span><strong id="tele-visemes">0</strong></div>
+          <div class="tele-row"><span>Canales ARKit</span><strong id="tele-morphs">0</strong></div>
+          <div class="tele-row"><span>FPS</span><strong id="tele-fps">60</strong></div>
+          <div class="tele-row"><span>Gesto activo</span><strong id="tele-gesture">idle</strong></div>
+        </section>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

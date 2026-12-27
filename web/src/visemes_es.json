@@ -1,0 +1,272 @@
+{
+  "schema_version": "1.0.0",
+  "language": "es",
+  "dialect_profile": "es-CL (seseo and yeísmo defaults; tune with recorded voice samples)",
+  "viseme_set": [
+    {
+      "id": "REST",
+      "ipa": [
+        "silence"
+      ],
+      "examples": [
+        "pausa"
+      ],
+      "shape": "relaxed; jaw nearly closed",
+      "channels": {
+        "jawOpen": 0.02,
+        "mouthClose": 0.05
+      }
+    },
+    {
+      "id": "A",
+      "ipa": [
+        "a"
+      ],
+      "examples": [
+        "casa",
+        "hola"
+      ],
+      "shape": "wide vertical opening",
+      "channels": {
+        "jawOpen": 0.82,
+        "mouthUpperUpLeft": 0.08,
+        "mouthUpperUpRight": 0.08
+      }
+    },
+    {
+      "id": "E",
+      "ipa": [
+        "e"
+      ],
+      "examples": [
+        "mesa",
+        "tener"
+      ],
+      "shape": "mid opening, corners slightly spread",
+      "channels": {
+        "jawOpen": 0.48,
+        "mouthStretchLeft": 0.22,
+        "mouthStretchRight": 0.22
+      }
+    },
+    {
+      "id": "I",
+      "ipa": [
+        "i"
+      ],
+      "examples": [
+        "sí",
+        "vida"
+      ],
+      "shape": "small opening, stretched corners",
+      "channels": {
+        "jawOpen": 0.23,
+        "mouthStretchLeft": 0.44,
+        "mouthStretchRight": 0.44
+      }
+    },
+    {
+      "id": "O",
+      "ipa": [
+        "o"
+      ],
+      "examples": [
+        "hola",
+        "otro"
+      ],
+      "shape": "rounded aperture",
+      "channels": {
+        "jawOpen": 0.48,
+        "mouthFunnel": 0.62
+      }
+    },
+    {
+      "id": "U",
+      "ipa": [
+        "u"
+      ],
+      "examples": [
+        "uno",
+        "tú"
+      ],
+      "shape": "tight rounded/protruded lips",
+      "channels": {
+        "jawOpen": 0.18,
+        "mouthPucker": 0.82
+      }
+    },
+    {
+      "id": "MBP",
+      "ipa": [
+        "m",
+        "b",
+        "p"
+      ],
+      "examples": [
+        "mamá",
+        "bien",
+        "papá"
+      ],
+      "shape": "bilabial closure",
+      "channels": {
+        "mouthClose": 0.94,
+        "mouthPressLeft": 0.45,
+        "mouthPressRight": 0.45,
+        "jawOpen": 0.02
+      }
+    },
+    {
+      "id": "FV",
+      "ipa": [
+        "f"
+      ],
+      "examples": [
+        "foto",
+        "fácil"
+      ],
+      "shape": "lower lip approaches upper teeth",
+      "channels": {
+        "jawOpen": 0.19,
+        "mouthLowerDownLeft": 0.14,
+        "mouthLowerDownRight": 0.14
+      }
+    },
+    {
+      "id": "TDN",
+      "ipa": [
+        "t",
+        "d",
+        "n"
+      ],
+      "examples": [
+        "todo",
+        "nada"
+      ],
+      "shape": "small opening, tongue tip forward",
+      "channels": {
+        "jawOpen": 0.16,
+        "mouthClose": 0.08
+      }
+    },
+    {
+      "id": "L",
+      "ipa": [
+        "l"
+      ],
+      "examples": [
+        "luz",
+        "hola"
+      ],
+      "shape": "small opening, tongue tip up",
+      "channels": {
+        "jawOpen": 0.18,
+        "tongueOut": 0.12
+      }
+    },
+    {
+      "id": "R",
+      "ipa": [
+        "ɾ",
+        "r"
+      ],
+      "examples": [
+        "pero",
+        "perro"
+      ],
+      "shape": "small-to-mid opening; tongue motion subtle",
+      "channels": {
+        "jawOpen": 0.22
+      }
+    },
+    {
+      "id": "SZ",
+      "ipa": [
+        "s"
+      ],
+      "examples": [
+        "sí",
+        "casa"
+      ],
+      "shape": "narrow slit",
+      "channels": {
+        "jawOpen": 0.1,
+        "mouthStretchLeft": 0.1,
+        "mouthStretchRight": 0.1
+      }
+    },
+    {
+      "id": "CH",
+      "ipa": [
+        "tʃ"
+      ],
+      "examples": [
+        "chile",
+        "mucho"
+      ],
+      "shape": "slight protrusion and narrow opening",
+      "channels": {
+        "jawOpen": 0.2,
+        "mouthFunnel": 0.18
+      }
+    },
+    {
+      "id": "KG",
+      "ipa": [
+        "k",
+        "g"
+      ],
+      "examples": [
+        "casa",
+        "gato"
+      ],
+      "shape": "mid opening; back-of-tongue articulation not fully visible",
+      "channels": {
+        "jawOpen": 0.3
+      }
+    },
+    {
+      "id": "J",
+      "ipa": [
+        "x"
+      ],
+      "examples": [
+        "jamón",
+        "gente"
+      ],
+      "shape": "mid opening, relaxed lips",
+      "channels": {
+        "jawOpen": 0.34
+      }
+    },
+    {
+      "id": "NY",
+      "ipa": [
+        "ɲ"
+      ],
+      "examples": [
+        "niño"
+      ],
+      "shape": "small opening, tongue-palate contact",
+      "channels": {
+        "jawOpen": 0.16
+      }
+    },
+    {
+      "id": "Y",
+      "ipa": [
+        "ʝ"
+      ],
+      "examples": [
+        "yo",
+        "llave"
+      ],
+      "shape": "mid opening, slight spread",
+      "channels": {
+        "jawOpen": 0.24,
+        "mouthStretchLeft": 0.08,
+        "mouthStretchRight": 0.08
+      }
+    }
+  ],
+  "warning": "Visemes are visual classes, not a one-to-one phoneme alphabet. The aligner must output phoneme boundaries; this map folds phonemes into visible mouth poses."
+}
