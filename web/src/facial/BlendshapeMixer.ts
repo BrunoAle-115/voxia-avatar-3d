@@ -25,6 +25,10 @@ export class BlendshapeMixer {
         else out[key]=clamp((out[key]??0)+v);
       }
     }
+    // ARKit contract: mouthClose seals lips against jawOpen; clamp to prevent lip inversion when jaw is shut
+    if (out.mouthClose !== undefined) {
+      out.mouthClose = Math.min(out.mouthClose, out.jawOpen ?? 0);
+    }
     return out;
   }
   apply():BlendshapeWeights {

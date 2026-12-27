@@ -833,25 +833,25 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
             (1.035, 0.0, 0.001, 0.118, 0.086),
             (1.095, 0.0, -0.003, 0.126, 0.093),
             (1.180, 0.0, -0.010, 0.144, 0.105),
-            (1.258, 0.0, -0.004, 0.158, 0.094),
-            (1.294, 0.0,  0.002, 0.168, 0.090),
-            (1.314, 0.0,  0.004, 0.160, 0.084),
-            (1.329, 0.0,  0.006, 0.140, 0.075),
-            (1.340, 0.0,  0.007, 0.112, 0.068),
-            (1.348, 0.0,  0.008, 0.080, 0.062),
+            (1.258, 0.0, -0.004, 0.152, 0.092),
+            (1.288, 0.0,  0.001, 0.158, 0.088),
+            (1.308, 0.0,  0.004, 0.152, 0.082),
+            (1.326, 0.0,  0.006, 0.135, 0.073),
+            (1.340, 0.0,  0.007, 0.108, 0.066),
+            (1.348, 0.0,  0.008, 0.078, 0.060),
         ],
         40, mat_blazer, col_ward,
     )
 
-    # Smooth white blouse front panel cleanly proud of blazer chest
+    # Smooth white blouse front panel cleanly proud of blazer chest (zero blazer edge poke-through!)
     bm_b = bmesh.new()
     rows = [
-        (0.992, 0.022, -0.094),
-        (1.060, 0.032, -0.106),
-        (1.140, 0.048, -0.118),
-        (1.225, 0.056, -0.118),
-        (1.295, 0.056, -0.100),
-        (1.348, 0.048, -0.064),
+        (0.992, 0.022, -0.096),
+        (1.060, 0.032, -0.109),
+        (1.140, 0.048, -0.120),
+        (1.225, 0.056, -0.120),
+        (1.295, 0.056, -0.102),
+        (1.348, 0.048, -0.068),
     ]
     row_vs = []
     for z, hw, yf in rows:
@@ -859,7 +859,7 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
         for i in range(9):
             t = (i / 8.0) * 2.0 - 1.0
             x = t * hw
-            y = yf + (t * t) * 0.012
+            y = yf + (t * t) * 0.006
             rvs.append(bm_b.verts.new((x, y, z)))
         row_vs.append(rvs)
     for r_i in range(len(row_vs) - 1):
@@ -899,11 +899,11 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
         ]
         out[f"collar_{sn}"] = make_ribbon_strip(f"CHAR_COLLAR_{sn}", col_rows, mat_blouse, col_ward, thickness=0.0045)
 
-        # Recessed joint plug tucked cleanly INSIDE tailored blazer shoulder (zero protruding ball!)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=1.0, location=(sx * 0.140, 0.004, 1.274))
+        # Recessed joint plug tucked cleanly INSIDE tailored blazer shoulder (zero protruding ball or overhang!)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=1.0, location=(sx * 0.130, 0.004, 1.274))
         scap = bpy.context.active_object
         scap.name = f"CHAR_SHOULDER_CAP_{sn}"
-        scap.scale = (0.026, 0.034, 0.028)
+        scap.scale = (0.025, 0.031, 0.027)
         bpy.ops.object.transform_apply(scale=True)
         assign_mat(scap, mat_blazer)
         set_smooth(scap)
@@ -918,12 +918,14 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
     move_to_col(pin, col_ward)
     out["pin"] = pin
 
-    # Smooth flat blue lanyard hugging blouse down to badge clip (ZERO bunny-ear sticks!)
+    # Smooth flat blue lanyard hugging blouse proud all the way up under the collar (ZERO mid-chest cutoff or rear stub!)
     for sn, sx in (("L", 1.0), ("R", -1.0)):
         lan_rows = [
-            [Vector((sx * 0.040, 0.008, 1.356)), Vector((sx * 0.050, 0.008, 1.356))],
-            [Vector((sx * 0.036, -0.068, 1.312)), Vector((sx * 0.046, -0.065, 1.312))],
-            [Vector((sx * 0.020, -0.123, 1.216)), Vector((sx * 0.029, -0.121, 1.216))],
+            [Vector((sx * 0.032, -0.042, 1.350)), Vector((sx * 0.041, -0.040, 1.350))],
+            [Vector((sx * 0.034, -0.074, 1.344)), Vector((sx * 0.043, -0.072, 1.344))],
+            [Vector((sx * 0.033, -0.106, 1.294)), Vector((sx * 0.042, -0.104, 1.294))],
+            [Vector((sx * 0.022, -0.125, 1.224)), Vector((sx * 0.031, -0.123, 1.224))],
+            [Vector((sx * 0.011, -0.125, 1.168)), Vector((sx * 0.019, -0.124, 1.168))],
             [Vector((sx * 0.002, -0.124, 1.116)), Vector((sx * 0.009, -0.123, 1.116))],
         ]
         out[f"lanyard_{sn}"] = make_ribbon_strip(f"CHAR_LANYARD_{sn}", lan_rows, mat_lanyard, col_ward, thickness=0.0022)
@@ -987,16 +989,16 @@ def build_body_and_wardrobe(tex: dict[str, Path], col_body, col_ward):
             12, mat_shoe, col_ward,
         )
 
-        # Articulated Arms: curved sleeve root tucked deep inside blazer shoulder (zero flat cap ledge!)
-        sh_root = Vector((sx * 0.118, 0.002, 1.294))
-        sh = Vector((sx * 0.146, 0.004, 1.274))
+        # Articulated Arms: curved sleeve root blended smoothly into tailored blazer armhole
+        sh_root = Vector((sx * 0.114, 0.002, 1.292))
+        sh = Vector((sx * 0.144, 0.004, 1.276))
         sh_mid = Vector((sx * 0.184, 0.008, 1.200))
         el = Vector((sx * 0.244, 0.014, 1.055))
         wr = Vector((sx * 0.292, -0.034, 0.840))
         sleeve_pts = [
-            (sh_root.x, sh_root.y, sh_root.z, 0.82),
-            (sh.x, sh.y, sh.z, 0.99),
-            (sh_mid.x, sh_mid.y, sh_mid.z, 0.98),
+            (sh_root.x, sh_root.y, sh_root.z, 0.84),
+            (sh.x, sh.y, sh.z, 0.98),
+            (sh_mid.x, sh_mid.y, sh_mid.z, 0.97),
             (el.x, el.y, el.z, 0.94),
         ]
         out[f"sleeve_{sn}"] = make_tube_curve(f"CHAR_SLEEVE_{sn}", sleeve_pts, 0.036, mat_blazer, col_ward, res_u=16, bevel_res=8)
@@ -1191,9 +1193,9 @@ def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts, mouth_meta):
             m_dz = p.z - seam_z
             u_norm = min(1.0, abs(lx) / max(1e-5, half_w))
             # Smooth elliptical aperture profile (1.0 at center -> 0.0 smoothly at pinched corner!)
-            ap_oval = (max(0.0, 1.0 - u_norm * u_norm)) ** 0.72
-            # Broad flat-topped jaw/mandible falloff so the chin stays rounded (never a pointy V!)
-            jaw_broad = math.exp(-((abs(lx) / 0.056) ** 2.4))
+            ap_oval = (max(0.0, 1.0 - u_norm * u_norm)) ** 0.58
+            # Broad flat-topped jaw/mandible falloff so the chin stays softly rounded (never a pointy V!)
+            jaw_broad = math.exp(-((abs(lx) / 0.064) ** 2.6))
 
             if role == 1:
                 u_lip = 1.0
@@ -1211,45 +1213,42 @@ def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts, mouth_meta):
             m_w = math.exp(-((lx / 0.036) ** 2))
             l_side = smoothstep(-0.004, 0.016, lx)
             r_side = smoothstep(0.004, -0.016, lx)
-            l_corner = gauss2(lx - half_w, 0.014, m_dz, 0.014)
-            r_corner = gauss2(lx + half_w, 0.014, m_dz, 0.014)
+            l_corner = gauss2(lx - half_w, 0.020, m_dz, 0.020)
+            r_corner = gauss2(lx + half_w, 0.020, m_dz, 0.020)
             jaw_mask = smoothstep(-0.044, -0.064, lz) * jaw_broad
             dx = dy = dz = 0.0
             k = key_name
 
             if k == "jawOpen":
-                corner_follow = -0.0036 * math.exp(-((abs(lx) - half_w) / 0.028) ** 2)
+                corner_drop = -0.0032
+                corner_in = math.copysign(0.0014, lx) * (1.0 - ap_oval) if abs(lx) > 1e-4 else 0.0
                 if role == 1:
-                    # Upper lip lifts softly into an arched curve tapering cleanly to the pinched corner
-                    dz += (0.0056 * ap_oval - 0.0036 * (1.0 - ap_oval)) * front
-                    dy += 0.0012 * ap_oval * front
-                    dx -= math.copysign(0.0018, lx) * (1.0 - ap_oval) * front if abs(lx) > 1e-4 else 0.0
+                    # Upper lip lifts softly into a wide rounded arch tapering cleanly to the pinched corner
+                    dz += (0.0054 * ap_oval + corner_drop * (1.0 - ap_oval)) * front
+                    dy += 0.0010 * ap_oval * front
+                    dx -= corner_in * front
                 elif role == 3:
                     # Single shared corner vertex drops softly inward (impossible to notch!)
-                    dz -= 0.0036 * front
-                    dy += 0.0016 * front
-                    dx -= math.copysign(0.0018, lx) * front if abs(lx) > 1e-4 else 0.0
+                    dz += corner_drop * front
+                    dy += 0.0012 * front
+                    dx -= corner_in * front
                 elif role == 2:
                     # Lower lip drops in a lush smooth oval curve tapering cleanly into corner
-                    dz += (-0.0036 - 0.0155 * ap_oval) * front
-                    dy += (0.0016 + 0.0036 * ap_oval) * front
-                    dx -= math.copysign(0.0018, lx) * (1.0 - ap_oval) * front if abs(lx) > 1e-4 else 0.0
-                elif m_dz < 0.0:
-                    # Smoothly blend from lip aperture curve right below the mouth
-                    # into broad rounded mandible/chin drop (ZERO pointy V-chin!)
-                    t_chin = smoothstep(-0.002, -0.022, m_dz)
-                    near_lip_fade = math.exp(-((max(0.0, abs(lx) - half_w) / 0.020) ** 2))
-                    dz_lip = (-0.0036 - 0.0155 * ap_oval) * near_lip_fade
-                    dz_jaw = -0.0135 * jaw_broad
-                    chin_v_fade = smoothstep(-0.001, -0.006, m_dz)
-                    dz += ((1.0 - t_chin) * dz_lip + t_chin * dz_jaw) * chin_v_fade * front
-                    dy += (0.0046 * jaw_broad * smoothstep(-0.003, -0.030, m_dz)) * front
-                    dx -= math.copysign(0.0018, lx) * (1.0 - ap_oval) * math.exp(-((m_dz / 0.016) ** 2)) * near_lip_fade * front if abs(lx) > 1e-4 else 0.0
-                elif m_dz > 0.0:
-                    # Subtle upper-lip skin follow fading smoothly toward philtrum/nose
-                    up_env = math.exp(-((m_dz / 0.014) ** 2))
-                    dz += (0.0048 * ap_oval + corner_follow * (1.0 - ap_oval)) * up_env * front
-                    dx -= math.copysign(0.0015, lx) * (1.0 - ap_oval) * up_env * math.exp(-((max(0.0, abs(lx) - half_w) / 0.020) ** 2)) * front if abs(lx) > 1e-4 else 0.0
+                    dz += (corner_drop - 0.0158 * ap_oval) * front
+                    dy += (0.0012 + 0.0032 * ap_oval) * front
+                    dx -= corner_in * front
+                else:
+                    # Strictly C1-continuous displacement across m_dz == 0 (ZERO horizontal cheek crease!)
+                    t_jaw = smoothstep(-0.006, -0.032, m_dz)
+                    cheek_x = math.exp(-((max(0.0, abs(lx) - half_w) / 0.028) ** 2))
+                    cheek_y = math.exp(-((m_dz / 0.024) ** 2))
+                    dz_corner = corner_drop * cheek_x * cheek_y * (1.0 - t_jaw)
+                    dz_upper = 0.0050 * ap_oval * math.exp(-((m_dz / 0.014) ** 2)) * smoothstep(-0.001, 0.0025, m_dz)
+                    dz_lower = -0.0158 * ap_oval * math.exp(-((m_dz / 0.022) ** 2)) * smoothstep(0.001, -0.0025, m_dz) * (1.0 - t_jaw)
+                    dz_mandible = -0.0130 * jaw_broad * t_jaw
+                    dz += (dz_corner + dz_upper + dz_lower + dz_mandible) * front
+                    dy += (0.0042 * jaw_broad * t_jaw + 0.0010 * cheek_x * cheek_y * (1.0 - t_jaw)) * front
+                    dx -= corner_in * math.exp(-((m_dz / 0.016) ** 2)) * cheek_x * (1.0 - t_jaw) * front
             elif k == "jawForward":
                 dy -= 0.010 * jaw_mask * front
             elif k == "jawLeft":
@@ -1257,31 +1256,33 @@ def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts, mouth_meta):
             elif k == "jawRight":
                 dx -= 0.009 * jaw_mask * front
             elif k == "mouthClose":
-                dz -= 0.006 * u_lip * ap_oval * front
-                dz += 0.008 * l_lip * ap_oval * front
+                dz -= 0.0064 * u_lip * ap_oval * front
+                dz += 0.0158 * l_lip * ap_oval * front
+                if role == 3:
+                    dz += 0.0032 * front
                 dy += 0.0018 * (u_lip + l_lip) * ap_oval * front
             elif k == "mouthFunnel":
                 ring = 1.0 if is_lip_vert else math.exp(-((lx / 0.036) ** 2 + (m_dz / 0.020) ** 2))
-                dy -= 0.0125 * ring * front
-                dx -= lx * 0.48 * ring * front
+                dy -= 0.0115 * ring * front
+                dx -= lx * 0.34 * ring * front
                 if role == 1:
-                    dz += 0.0052 * ap_oval * front
+                    dz += 0.0022 * ap_oval * front
                 elif role == 2:
-                    dz -= 0.0058 * ap_oval * front
+                    dz -= 0.0024 * ap_oval * front
                 elif not is_lip_vert:
-                    dz += (0.0046 * u_lip - 0.0052 * l_lip) * ap_oval * front
+                    dz += (0.0020 * u_lip - 0.0022 * l_lip) * ap_oval * front
             elif k == "mouthPucker":
                 ring = 1.0 if is_lip_vert else math.exp(-((lx / 0.032) ** 2 + (m_dz / 0.017) ** 2))
-                dy -= 0.0155 * ring * front
-                dx -= lx * 0.56 * ring * front
+                dy -= 0.0145 * ring * front
+                dx -= lx * 0.42 * ring * front
             elif k == "mouthLeft":
                 dx += 0.010 * (1.0 if is_lip_vert else math.exp(-((m_dz / 0.020) ** 2)) * m_w) * front
             elif k == "mouthRight":
                 dx -= 0.010 * (1.0 if is_lip_vert else math.exp(-((m_dz / 0.020) ** 2)) * m_w) * front
             elif k == "mouthSmileLeft":
-                dz += 0.010 * l_corner * front; dx += 0.006 * l_corner * front; dy += 0.0025 * l_corner * front
+                dz += 0.0072 * l_corner * front; dx += 0.0055 * l_corner * front; dy += 0.0020 * l_corner * front
             elif k == "mouthSmileRight":
-                dz += 0.010 * r_corner * front; dx -= 0.006 * r_corner * front; dy += 0.0025 * r_corner * front
+                dz += 0.0072 * r_corner * front; dx -= 0.0055 * r_corner * front; dy += 0.0020 * r_corner * front
             elif k == "mouthFrownLeft":
                 dz -= 0.0085 * l_corner * front; dx += 0.0025 * l_corner * front
             elif k == "mouthFrownRight":
@@ -1368,8 +1369,8 @@ def add_arkit_blendshapes(head_obj, mouth_parts, eye_parts, mouth_meta):
     sk_to = tg.shape_key_add(name="tongueOut", from_mix=False)
     for i, v in enumerate(tg.data.vertices):
         sk_jo.data[i].co = v.co + Vector((0.0, 0.002, -0.0085))
-        tip = smoothstep(-0.004, -0.016, v.co.y - (-0.062))
-        sk_to.data[i].co = v.co + Vector((0.0, -0.020 * tip - 0.004, 0.002 * tip))
+        tip = smoothstep(-0.045, -0.068, v.co.y)
+        sk_to.data[i].co = v.co + Vector((0.0, -0.026 * tip - 0.004, 0.0025 * tip))
 
     # Eyelids rotate DOWN cleanly over front eyeball!
     for sn in ("L", "R"):
@@ -1441,7 +1442,7 @@ def build_armature(head_obj, hair_obj, mouth_parts, eye_parts, body_parts, prop_
         add_bone(f"LowerLeg_{sn}", (sx * 0.074, 0.000, 0.455), (sx * 0.070, 0.008, 0.115), f"UpperLeg_{sn}")
         add_bone(f"Foot_{sn}", (sx * 0.070, 0.008, 0.115), (sx * 0.070, -0.095, 0.015), f"LowerLeg_{sn}")
 
-        sh = (sx * 0.146, 0.004, 1.274)
+        sh = (sx * 0.144, 0.004, 1.276)
         el = (sx * 0.244, 0.014, 1.055)
         wr = (sx * 0.292, -0.034, 0.840)
         hd_end = (sx * 0.306, -0.050, 0.760)
